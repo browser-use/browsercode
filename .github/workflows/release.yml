@@ -132,6 +132,19 @@ jobs:
               --notes "Automated build for $TAG."
           fi
 
+      - name: Use the pinned models.dev snapshot
+        # The bundled catalog comes from this file, not from live models.dev, so a release changes it only by a commit.
+        env:
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          # A dispatch from another ref builds that ref's code and snapshot under this tag, so the step stops both builds.
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse -q --verify "refs/tags/${TAG}^{commit}" || true)" ]; then
+            echo "::error::Checkout $(git rev-parse --short HEAD) is not tag ${TAG}; dispatch from the tag ref."
+            exit 1
+          fi
+          gunzip -c packages/opencode/script/models-dev-snapshot.json.gz > "$RUNNER_TEMP/models-dev.json"
+          echo "MODELS_DEV_API_JSON=$RUNNER_TEMP/models-dev.json" >> "$GITHUB_ENV"
+
       - name: Build all targets and upload to release
         env:
           OPENCODE_VERSION: ${{ steps.ver.outputs.version }}
@@ -168,11 +181,7 @@ jobs:
           TAG: ${{ steps.ver.outputs.tag }}
           BCODE_DEFAULT_LMNR_KEY: ${{ secrets.LMNR_PROJECT_API_KEY_OSS }}
         run: |
-          # Checkout has no `ref:`, so on `workflow_dispatch` the tree is the
-          # dispatch ref, not the selected tag, while the upload still targets
-          # that tag. Only build when the tree really is the tag. (The canonical
-          # step has the same exposure; fixing it means changing `Checkout` for
-          # the whole job, which is out of scope here.)
+          # Build the serve variant only when the checkout matches the release tag.
           TAG_SHA=$(git rev-parse -q --verify "refs/tags/${TAG}^{commit}" || true)
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$TAG_SHA" ]; then

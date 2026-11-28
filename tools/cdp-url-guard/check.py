@@ -5,14 +5,14 @@ import re
 import subprocess
 import sys
 
-# The helpers may change CDP URLs; each other line must call them.
+# Only these files may build CDP URLs.
 HELPERS = {
 	'tools/cdp-url-guard/check.py',
 }
-# Each entry is a path and a text that the flagged line holds.
+# Each entry is a path and the whole stripped line that it allows.
 ALLOWED = [
 	# The end-to-end tests build the local Playwright server URL, not a CDP URL.
-	('packages/app/e2e/performance/timeline-stability/fixture.ts', 'server: `http://${process.env.PLAYWRIGHT_SERVER_HOST'),
+	('packages/app/e2e/performance/timeline-stability/fixture.ts', 'server: `http://${process.env.PLAYWRIGHT_SERVER_HOST ?? "127.0.0.1"}:${process.env.PLAYWRIGHT_SERVER_PORT ?? "4096"}`,'),
 ]
 CODE = re.compile(r'\.(go|py|ts|tsx|js|jsx|mjs|cjs|html)$')
 TEST = re.compile(r'(_test\.go|\.test\.\w+|\.spec\.\w+|(^|/)test_[^/]*\.py|_test\.py)$|(^|/)(tests?|__tests__|testdata|fixtures)/')
@@ -45,13 +45,13 @@ def main() -> int:
 			for name, pattern, needs_cdp in RULES:
 				if needs_cdp and not mentions_cdp or not pattern.search(line):
 					continue
-				if any(path == allowed and part in line for allowed, part in ALLOWED):
+				if (path, line.strip()) in ALLOWED:
 					continue
 				failures.append(f'{path}:{number}: {name}: {line.strip()[:160]}')
 	for failure in failures:
 		print(failure)
 	if failures:
-		print('\nBuild CDP URLs with the CDP URL helper, so the token query stays (section 3.7 of https://github.com/browser-use/glut/blob/plan/cdp-url-auth/docs/cdp-url-auth-plan.md).')
+		print('\nBuild CDP URLs with the URL API, such as new URL(cdpUrl) with a new pathname, so the token query stays (section 3.7 of https://github.com/browser-use/glut/blob/plan/cdp-url-auth/docs/cdp-url-auth-plan.md).')
 	return 1 if failures else 0
 
 

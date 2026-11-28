@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when code outside the CDP URL helpers builds a browser URL by hand, which loses the access token."""
+"""Fail when code builds a CDP URL by hand, which loses the access token."""
 
 import re
 import subprocess

@@ -25,5 +25,9 @@ updates:
     commit-message:
       prefix: chore(deps)
     groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
       actions:
+        applies-to: version-updates
         patterns: ["*"]

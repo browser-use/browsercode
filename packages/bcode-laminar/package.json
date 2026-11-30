@@ -15,15 +15,15 @@
   },
   "dependencies": {
     "@opencode-ai/plugin": "workspace:*",
-    "@opentelemetry/api": "1.9.0",
-    "@opentelemetry/sdk-node": "0.217.0",
-    "@opentelemetry/sdk-trace-base": "2.9.0",
-    "@opentelemetry/core": "2.9.0",
-    "@opentelemetry/otlp-transformer": "0.217.0",
-    "@opentelemetry/resources": "2.9.0",
-    "@opentelemetry/exporter-trace-otlp-grpc": "0.217.0",
-    "@opentelemetry/exporter-trace-otlp-proto": "0.217.0",
-    "@grpc/grpc-js": "1.14.5"
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/sdk-node": "0.301.2",
+    "@opentelemetry/sdk-trace-base": "2.12.0",
+    "@opentelemetry/core": "2.12.1",
+    "@opentelemetry/otlp-transformer": "0.301.2",
+    "@opentelemetry/resources": "2.12.1",
+    "@opentelemetry/exporter-trace-otlp-grpc": "0.301.2",
+    "@opentelemetry/exporter-trace-otlp-proto": "0.301.2",
+    "@grpc/grpc-js": "1.14.7"
   },
   "devDependencies": {
     "@tsconfig/bun": "catalog:",

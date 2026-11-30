@@ -8,7 +8,7 @@
     "dev": "sst shell --stage production -- vite dev"
   },
   "dependencies": {
-    "@cloudflare/vite-plugin": "1.21.0",
+    "@cloudflare/vite-plugin": "1.70.2",
     "@opencode-ai/console-core": "workspace:*",
     "@solidjs/meta": "catalog:",
     "@solidjs/router": "catalog:",
@@ -21,7 +21,7 @@
     "@types/bun": "catalog:",
     "@typescript/native-preview": "catalog:",
     "typescript": "catalog:",
-    "wrangler": "4.59.2"
+    "wrangler": "4.168.0"
   },
   "engines": {
     "node": ">=22"

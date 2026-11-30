@@ -103,7 +103,9 @@ describe("MCP OAuth scope selection", () => {
 })
 
 describe("McpOAuthProvider issuer binding", () => {
-  test("returns the issuer and the client secret expiry that the SDK saved", async () => {
+  const issuer = "https://auth.example.com/"
+
+  const makeStoredProvider = (config: ConstructorParameters<typeof McpOAuthProvider>[2]) => {
     const entry: McpAuth.Entry = {}
     const auth = {
       getForUrl: () => Effect.succeed(entry),
@@ -113,11 +115,15 @@ describe("McpOAuthProvider issuer binding", () => {
     const provider = new McpOAuthProvider(
       "test-server",
       "https://mcp.example.com/mcp",
-      {},
+      config,
       { onRedirect: async () => {} },
       auth,
     )
-    const issuer = "https://auth.example.com/"
+    return { provider, entry }
+  }
+
+  test("returns the issuer and the client secret expiry that the SDK saved", async () => {
+    const { provider } = makeStoredProvider({})
     const expiry = Math.floor(Date.now() / 1000) + 3600
 
     await provider.saveClientInformation({
@@ -130,5 +136,19 @@ describe("McpOAuthProvider issuer binding", () => {
 
     expect(await provider.clientInformation()).toMatchObject({ issuer, client_secret_expires_at: expiry })
     expect((await provider.tokens())?.issuer).toBe(issuer)
+  })
+
+  test("binds configured credentials to their issuer and keeps the secret out of the store", async () => {
+    const { provider, entry } = makeStoredProvider({ clientId: "configured", clientSecret: "secret" })
+
+    await provider.saveClientInformation({
+      client_id: "configured",
+      client_secret: "secret",
+      redirect_uris: [],
+      issuer,
+    })
+
+    expect(await provider.clientInformation()).toEqual({ client_id: "configured", client_secret: "secret", issuer })
+    expect(entry.clientInfo?.clientSecret).toBeUndefined()
   })
 })

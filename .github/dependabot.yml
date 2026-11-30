@@ -15,6 +15,9 @@ updates:
         applies-to: version-updates
         patterns: ["*"]
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directories:
@@ -28,6 +31,10 @@ updates:
       security:
         applies-to: security-updates
         patterns: ["*"]
-      actions:
+      minor-and-patch:
         applies-to: version-updates
         patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

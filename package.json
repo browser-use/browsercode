@@ -149,6 +149,8 @@
     "@opentelemetry/resources": "2.9.0",
     "@opentelemetry/sdk-trace-node": "2.9.0",
     "astro": "7.4.7",
+    "@ai-sdk/provider": "3.0.14",
+    "@ai-sdk/provider-utils": "4.0.38",
     "@astrojs/starlight": "0.41.7"
   },
   "patchedDependencies": {

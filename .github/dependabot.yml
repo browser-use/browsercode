@@ -1,0 +1,71 @@
+version: 2
+updates:
+  - package-ecosystem: bun
+    directories:
+      - /
+      - /github
+      - /sdks/vscode
+      - /packages/console/resource
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      minor-and-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # Bun skips a patch without an error when the version of its package changes.
+      - dependency-name: "@ai-sdk/google"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "@ai-sdk/xai"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "@ff-labs/fff-bun"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "@modelcontextprotocol/sdk"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "@npmcli/agent"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "@pierre/trees"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "@silvia-odwyer/photon-node"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "@standard-community/standard-openapi"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "@tanstack/virtual-core"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "effect"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "gcp-metadata"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "pacote"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "toolbeam-docs-theme"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
+
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      minor-and-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

@@ -2,6 +2,7 @@ import { test, expect, describe } from "bun:test"
 import { determineScope } from "@modelcontextprotocol/sdk/client/auth.js"
 import { McpOAuthProvider, OAUTH_CALLBACK_PORT, OAUTH_CALLBACK_PATH } from "../../src/mcp/oauth-provider"
 import type { McpAuth } from "../../src/mcp/auth"
+import { Effect } from "effect"
 
 // Stub auth — only synchronous getters are exercised in these tests
 const stubAuth = {} as McpAuth.Interface
@@ -98,5 +99,56 @@ describe("MCP OAuth scope selection", () => {
         clientMetadata: makeProvider({}).clientMetadata,
       }),
     ).toBe("resource.read")
+  })
+})
+
+describe("McpOAuthProvider issuer binding", () => {
+  const issuer = "https://auth.example.com/"
+
+  const makeStoredProvider = (config: ConstructorParameters<typeof McpOAuthProvider>[2]) => {
+    const entry: McpAuth.Entry = {}
+    const auth = {
+      getForUrl: () => Effect.succeed(entry),
+      updateTokens: (_name: string, tokens: McpAuth.Tokens) => Effect.sync(() => void (entry.tokens = tokens)),
+      updateClientInfo: (_name: string, info: McpAuth.ClientInfo) => Effect.sync(() => void (entry.clientInfo = info)),
+    } as unknown as McpAuth.Interface
+    const provider = new McpOAuthProvider(
+      "test-server",
+      "https://mcp.example.com/mcp",
+      config,
+      { onRedirect: async () => {} },
+      auth,
+    )
+    return { provider, entry }
+  }
+
+  test("returns the issuer and the client secret expiry that the SDK saved", async () => {
+    const { provider } = makeStoredProvider({})
+    const expiry = Math.floor(Date.now() / 1000) + 3600
+
+    await provider.saveClientInformation({
+      client_id: "id",
+      client_secret_expires_at: expiry,
+      redirect_uris: [],
+      issuer,
+    })
+    await provider.saveTokens({ access_token: "token", token_type: "Bearer", issuer })
+
+    expect(await provider.clientInformation()).toMatchObject({ issuer, client_secret_expires_at: expiry })
+    expect((await provider.tokens())?.issuer).toBe(issuer)
+  })
+
+  test("binds configured credentials to their issuer and keeps the secret out of the store", async () => {
+    const { provider, entry } = makeStoredProvider({ clientId: "configured", clientSecret: "secret" })
+
+    await provider.saveClientInformation({
+      client_id: "configured",
+      client_secret: "secret",
+      redirect_uris: [],
+      issuer,
+    })
+
+    expect(await provider.clientInformation()).toEqual({ client_id: "configured", client_secret: "secret", issuer })
+    expect(entry.clientInfo?.clientSecret).toBeUndefined()
   })
 })

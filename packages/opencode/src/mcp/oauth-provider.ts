@@ -53,16 +53,17 @@ export class McpOAuthProvider implements OAuthClientProvider {
   }
 
   async clientInformation(): Promise<OAuthClientInformation | undefined> {
+    // Use getForUrl to validate credentials are for the current server URL
+    const entry = await Effect.runPromise(this.auth.getForUrl(this.mcpName, this.serverUrl))
     if (this.config.clientId) {
       return {
         client_id: this.config.clientId,
         client_secret: this.config.clientSecret,
+        issuer: entry?.clientInfo?.clientId === this.config.clientId ? entry.clientInfo.issuer : undefined,
       }
     }
 
     // Check stored client info (from dynamic registration)
-    // Use getForUrl to validate credentials are for the current server URL
-    const entry = await Effect.runPromise(this.auth.getForUrl(this.mcpName, this.serverUrl))
     if (entry?.clientInfo) {
       // Check if client secret has expired
       if (entry.clientInfo.clientSecretExpiresAt && entry.clientInfo.clientSecretExpiresAt < Date.now() / 1000) {
@@ -71,6 +72,9 @@ export class McpOAuthProvider implements OAuthClientProvider {
       return {
         client_id: entry.clientInfo.clientId,
         client_secret: entry.clientInfo.clientSecret,
+        client_id_issued_at: entry.clientInfo.clientIdIssuedAt,
+        client_secret_expires_at: entry.clientInfo.clientSecretExpiresAt,
+        issuer: entry.clientInfo.issuer,
       }
     }
 
@@ -84,9 +88,11 @@ export class McpOAuthProvider implements OAuthClientProvider {
         this.mcpName,
         {
           clientId: info.client_id,
-          clientSecret: info.client_secret,
+          // A secret from the config stays in the config, and the store keeps only its issuer.
+          clientSecret: this.config.clientId ? undefined : info.client_secret,
           clientIdIssuedAt: info.client_id_issued_at,
           clientSecretExpiresAt: info.client_secret_expires_at,
+          issuer: info.issuer,
         },
         this.serverUrl,
       ),
@@ -106,6 +112,7 @@ export class McpOAuthProvider implements OAuthClientProvider {
         ? Math.max(0, Math.floor(entry.tokens.expiresAt - Date.now() / 1000))
         : undefined,
       scope: entry.tokens.scope,
+      issuer: entry.tokens.issuer,
     }
   }
 
@@ -118,6 +125,7 @@ export class McpOAuthProvider implements OAuthClientProvider {
           refreshToken: tokens.refresh_token,
           expiresAt: tokens.expires_in ? Date.now() / 1000 + tokens.expires_in : undefined,
           scope: tokens.scope,
+          issuer: tokens.issuer,
         },
         this.serverUrl,
       ),
@@ -189,6 +197,7 @@ export class McpOAuthPendingProvider extends McpOAuthProvider {
     return {
       client_id: this.config.clientId,
       client_secret: this.config.clientSecret,
+      issuer: this.pendingClientInfo?.issuer,
     }
   }
 
@@ -220,16 +229,17 @@ export class McpOAuthPendingProvider extends McpOAuthProvider {
             refreshToken: this.pendingTokens.refresh_token,
             expiresAt: this.pendingTokens.expires_in ? Date.now() / 1000 + this.pendingTokens.expires_in : undefined,
             scope: this.pendingTokens.scope,
+            issuer: this.pendingTokens.issuer,
           },
-          clientInfo:
-            this.pendingClientInfo && !this.config.clientId
-              ? {
-                  clientId: this.pendingClientInfo.client_id,
-                  clientSecret: this.pendingClientInfo.client_secret,
-                  clientIdIssuedAt: this.pendingClientInfo.client_id_issued_at,
-                  clientSecretExpiresAt: this.pendingClientInfo.client_secret_expires_at,
-                }
-              : undefined,
+          clientInfo: this.pendingClientInfo
+            ? {
+                clientId: this.pendingClientInfo.client_id,
+                clientSecret: this.config.clientId ? undefined : this.pendingClientInfo.client_secret,
+                clientIdIssuedAt: this.pendingClientInfo.client_id_issued_at,
+                clientSecretExpiresAt: this.pendingClientInfo.client_secret_expires_at,
+                issuer: this.pendingClientInfo.issuer,
+              }
+            : undefined,
         },
         this.serverUrl,
       ),

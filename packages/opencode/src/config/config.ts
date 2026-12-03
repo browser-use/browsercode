@@ -445,7 +445,7 @@ const layer = Layer.effect(
               ],
             })
             .pipe(
-              // A cloud sandbox starts with an empty cache, so each start would download the full package version list.
+              // A cloud sandbox starts with an empty cache, so each start downloads the full package version list.
               Effect.when(Effect.sync(() => !Flag.OPENCODE_DISABLE_CONFIG_INSTALL)),
               Effect.exit,
               Effect.tap((exit) =>

@@ -988,7 +988,9 @@ recordedInstalls.effect("skips the dependency install only when OPENCODE_DISABLE
       return configDir
     })
 
-    expect(installs).not.toContain(yield* load("1"))
+    const before = installs.length
+    yield* load("1")
+    expect(installs.length).toBe(before)
     expect(installs).toContain(yield* load(undefined))
   }).pipe(Effect.provide(testInstanceStoreLayer), Effect.provide(LayerNode.compile(CrossSpawnSpawner.node))),
 )

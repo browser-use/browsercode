@@ -10,19 +10,19 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "catalog:",
-    "@tsconfig/node22": "22.0.2",
+    "@tsconfig/node22": "22.0.7",
     "@types/node": "catalog:",
-    "openai": "5.11.0",
+    "openai": "5.23.2",
     "typescript": "catalog:",
     "@typescript/native-preview": "catalog:"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "3.0.82",
-    "@ai-sdk/openai": "3.0.48",
-    "@ai-sdk/openai-compatible": "2.0.37",
+    "@ai-sdk/anthropic": "3.0.146",
+    "@ai-sdk/openai": "3.0.147",
+    "@ai-sdk/openai-compatible": "2.0.96",
     "@opencode-ai/console-core": "workspace:*",
     "@opencode-ai/console-resource": "workspace:*",
-    "@openauthjs/openauth": "0.0.0-20250322224806",
+    "@openauthjs/openauth": "0.4.3",
     "ai": "catalog:",
     "zod": "catalog:"
   }

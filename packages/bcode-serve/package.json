@@ -15,11 +15,11 @@
     "@browser-use/browsercode-core": "workspace:*",
     "@opencode-ai/core": "workspace:*",
     "@opencode-ai/script": "workspace:*",
-    "yargs": "18.0.0"
+    "yargs": "18.2.0"
   },
   "devDependencies": {
     "@tsconfig/bun": "catalog:",
     "@types/bun": "catalog:",
-    "@types/yargs": "17.0.33"
+    "@types/yargs": "17.0.35"
   }
 }

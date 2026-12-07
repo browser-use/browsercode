@@ -50,7 +50,7 @@ jobs:
     if: github.repository == 'browser-use/browsercode'
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4.4.0
         with:
           fetch-depth: 0
 

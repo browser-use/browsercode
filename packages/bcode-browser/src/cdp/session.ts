@@ -59,6 +59,7 @@ export type DetectedBrowser = {
 
 export class Session implements Transport {
   private ws?: WebSocket;
+  private abortOpen?: (err: Error) => void;
   private invalidatedError?: Error;
   private nextId = 1;
   private pending = new Map<number, Pending>();
@@ -144,22 +145,37 @@ export class Session implements Transport {
       // Bun reads headers from this argument, but packages that use the DOM types declare only protocols.
       const ws = new WebSocket(wsUrl, userAgent ? ({ headers: { 'User-Agent': userAgent } } as unknown as string[]) : undefined);
       const previousWs = this.ws;
+      const previousAbortOpen = this.abortOpen;
       this.ws = ws;
+      this.abortOpen = undefined;
       this.activeSessionId = undefined;
       if (previousWs) {
-        for (const [, p] of this.pending) p.reject(new Error('CDP connection replaced'));
-        this.pending.clear();
-        try { previousWs.close(); } catch { /* ignore */ }
+        this.rejectPending(new Error('CDP connection replaced'));
+        if (previousAbortOpen) {
+          previousAbortOpen(new Error('CDP connection superseded'));
+        } else {
+          try { previousWs.close(); } catch { /* ignore */ }
+        }
       }
       let done = false;
       const finish = (err?: Error) => {
         if (done) return;
         done = true;
         clearTimeout(timer);
-        if (err) { try { ws.close(); } catch { /* ignore */ } rej(err); }
-        else res();
+        if (this.abortOpen === finish) this.abortOpen = undefined;
+        if (!err) {
+          res();
+          return;
+        }
+        if (this.ws === ws) {
+          this.ws = undefined;
+          this.activeSessionId = undefined;
+        }
+        try { ws.close(); } catch { /* ignore */ }
+        rej(err);
       };
       const timer = setTimeout(() => finish(new Error(`timed out after ${timeoutMs}ms`)), timeoutMs);
+      this.abortOpen = finish;
       ws.addEventListener('open', () => {
         if (this.ws !== ws) {
           finish(new Error('CDP connection superseded'));
@@ -178,8 +194,7 @@ export class Session implements Transport {
         }
         this.ws = undefined;
         this.activeSessionId = undefined;
-        for (const [, p] of this.pending) p.reject(this.invalidatedError ?? new Error('CDP socket closed'));
-        this.pending.clear();
+        this.rejectPending(this.invalidatedError ?? new Error('CDP socket closed'));
         finish(this.invalidatedError ?? new Error('WS closed before open (likely 403 or port closed)'));
       });
     });
@@ -194,21 +209,36 @@ export class Session implements Transport {
     this.ws?.close();
   }
 
+  private rejectPending(error: Error): void {
+    if (this.pending.size === 0) return;
+    const pending = [...this.pending.values()];
+    this.pending.clear();
+    for (const p of pending) p.reject(error);
+  }
+
   /**
    * Permanently retire this Session object.
    *
-   * Invalidation rejects all future `connect`/`_call` attempts and closes the
-   * socket; `SessionStore.invalidate` removes the entry so a later lookup gets
-   * a fresh Session. `browser_execute` timeouts use scoped execution instead,
-   * preserving this object and its browser connection for the next call.
+   * Invalidation rejects in-flight and future `connect`/`_call` attempts and
+   * closes the socket; `SessionStore.invalidate` removes the entry so a later
+   * lookup gets a fresh Session. `browser_execute` timeouts use scoped
+   * execution instead, preserving this object and its browser connection for
+   * the next call.
    */
   invalidate(error: Error): void {
     assertExecutionActive();
     if (this.invalidatedError) return;
     this.invalidatedError = error;
     const ws = this.ws;
+    const abortOpen = this.abortOpen;
     this.ws = undefined;
+    this.abortOpen = undefined;
     this.activeSessionId = undefined;
+    this.rejectPending(error);
+    if (abortOpen) {
+      abortOpen(error);
+      return;
+    }
     try { ws?.close(); } catch { /* ignore */ }
   }
 

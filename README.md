@@ -93,7 +93,7 @@ The agent will control a Browser Use Cloud browser and give you a link to watch 
 
 #### Cloud Browsers
 
-- Browser Use Cloud offers unlimited free browsers, limited to 3 concurrent sessions, with stealth, captcha solving, and proxies.
+- Browser Use Cloud browsers cost $0.06 per browser-hour, with stealth and CAPTCHA solving included. Residential proxy traffic is $5/GB. You get $1 free credit when you sign up with Google, GitHub, Microsoft or Apple (email sign-ups start at $0), and can run 10 browsers at once to start. See [pricing](https://browser-use.com/pricing).
 - Just set `BROWSER_USE_API_KEY` in your environment. The agent can sign up completely autonomously; just ask it to. To upgrade further, go to [cloud.browser-use.com](https://cloud.browser-use.com).
 
 ## Philosophy: do more with less

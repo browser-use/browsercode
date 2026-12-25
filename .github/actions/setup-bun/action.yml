@@ -54,14 +54,17 @@ runs:
       shell: bash
 
     - name: Install dependencies
+      env:
+        INSTALL_FLAGS: ${{ inputs.install-flags }}
       run: |
         # Workaround for patched peer variants
         # e.g. ./patches/ for standard-openapi
         # https://github.com/oven-sh/bun/issues/28147
+        # INSTALL_FLAGS is intentionally unquoted so multiple flags split into words.
         if [ "$RUNNER_OS" = "Windows" ]; then
-          bun install --linker hoisted ${{ inputs.install-flags }}
+          bun install --linker hoisted $INSTALL_FLAGS
         else
-          bun install ${{ inputs.install-flags }}
+          bun install $INSTALL_FLAGS
         fi
       shell: bash
 

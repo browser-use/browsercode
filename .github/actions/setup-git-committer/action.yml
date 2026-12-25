@@ -26,8 +26,10 @@ runs:
         owner: ${{ github.repository_owner }}
 
     - name: Configure git user
+      env:
+        APP_SLUG: ${{ steps.apptoken.outputs.app-slug }}
       run: |
-        slug="${{ steps.apptoken.outputs.app-slug }}"
+        slug="$APP_SLUG"
         git config --global user.name "${slug}[bot]"
         git config --global user.email "${slug}[bot]@users.noreply.github.com"
       shell: bash
@@ -38,6 +40,9 @@ runs:
       shell: bash
 
     - name: Configure git remote
+      env:
+        APP_TOKEN: ${{ steps.apptoken.outputs.token }}
+        REPO: ${{ github.repository }}
       run: |
-        git remote set-url origin https://x-access-token:${{ steps.apptoken.outputs.token }}@github.com/${{ github.repository }}
+        git remote set-url origin "https://x-access-token:${APP_TOKEN}@github.com/${REPO}"
       shell: bash

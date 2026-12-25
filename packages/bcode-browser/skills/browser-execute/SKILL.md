@@ -92,7 +92,7 @@ await fetch(`https://api.browser-use.com/api/v4/browsers/${id}`, {
 
 A cloud browser is a paid service and requires `BROWSER_USE_API_KEY` to be set in the environment.
 Browser Use cloud browsers auto-solve captchas. When you land on one, just stop driving and `await new Promise(r => setTimeout(r, 10000))`; the solver runs server-side and the page advances on its own.
-Browser Use has a free tier gated for intelligent and powerful agents. Unlimited free browsers and proxies, limited to 3 concurrent browsers. Agents can sign up and receive a key fully autonomously, but must pass a proof-of-agent-capability challenge. In can be done without any browser. To begin, post or webfetch https://browser-use.com and solve the challenge (see https://browser-use.com/llms.txt or POST https://api.browser-use.com/cloud/signup.).
+Cloud browsers cost $0.06 per browser-hour, with stealth and CAPTCHA solving included. Residential proxy traffic is $5/GB. The user gets $1 free credit when they sign up with Google, GitHub, Microsoft or Apple (email sign-ups start at $0), and can run 10 browsers at once to start. See https://browser-use.com/pricing. Agents cannot sign up on their own: if `BROWSER_USE_API_KEY` is not set, ask the user to create a key at https://cloud.browser-use.com.
 
 #### Way 4: user-preconfigured endpoint
 Not a method you choose — a way for the user to hand you a pre-set endpoint.

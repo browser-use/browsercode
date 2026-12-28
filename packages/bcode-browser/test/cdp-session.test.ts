@@ -1,6 +1,7 @@
 // waitFor semantics against a bare WebSocket server (no Chrome needed).
 // Test structure adapted from PR #111 by @MagMueller.
 import { afterAll, beforeAll, expect, test } from "bun:test"
+import net from "node:net"
 import { Session, withSessionExecution } from "../src/cdp/session"
 
 const channel = "cdp-events"
@@ -159,4 +160,175 @@ test("invalidate while the socket is connecting closes it and rejects", async ()
   expect(s.isConnected()).toBe(false)
   await expect(s._call("Runtime.evaluate", { expression: "1" })).rejects.toThrow("retired by test")
   await expect(s.connect({ wsUrl: `ws://127.0.0.1:${server.port}/` })).rejects.toThrow("retired by test")
+})
+
+test("invalidate rejects an in-flight CDP call with the invalidation error", async () => {
+  const received = Promise.withResolvers<void>()
+  const silentServer = Bun.serve({
+    port: 0,
+    fetch(req, srv) {
+      return srv.upgrade(req) ? undefined : new Response("nope", { status: 400 })
+    },
+    websocket: {
+      message() {
+        received.resolve()
+      },
+    },
+  })
+  const s = new Session()
+  try {
+    await s.connect({ wsUrl: `ws://127.0.0.1:${silentServer.port}/`, timeoutMs: 1_000 })
+    s.setActiveSession("page-1")
+    const call = s._call("Runtime.evaluate", { expression: "1" })
+    await received.promise
+
+    const invalidationError = new Error("session retired while call in flight")
+    s.invalidate(invalidationError)
+
+    const caught = await call.then(
+      () => undefined,
+      (err: unknown) => err,
+    )
+    expect(caught).toBe(invalidationError)
+    expect(s.isConnected()).toBe(false)
+    expect(s.getActiveSession()).toBeUndefined()
+  } finally {
+    s.close()
+    silentServer.stop(true)
+  }
+})
+
+test("invalidate rejects all concurrent in-flight CDP calls with the invalidation error", async () => {
+  let count = 0
+  const allReceived = Promise.withResolvers<void>()
+  const silentServer = Bun.serve({
+    port: 0,
+    fetch(req, srv) {
+      return srv.upgrade(req) ? undefined : new Response("nope", { status: 400 })
+    },
+    websocket: {
+      message() {
+        count++
+        if (count === 3) allReceived.resolve()
+      },
+    },
+  })
+  const s = new Session()
+  try {
+    await s.connect({ wsUrl: `ws://127.0.0.1:${silentServer.port}/`, timeoutMs: 1_000 })
+    const calls = [
+      s._call("Runtime.evaluate", { expression: "1" }),
+      s._call("Page.navigate", { url: "https://example.com" }),
+      s._call("DOM.getDocument", {}),
+    ]
+    await allReceived.promise
+
+    const invalidationError = new Error("session retired with concurrent calls")
+    s.invalidate(invalidationError)
+
+    const errors = await Promise.all(
+      calls.map((call) =>
+        call.then(
+          () => undefined,
+          (err: unknown) => err,
+        ),
+      ),
+    )
+    expect(errors).toHaveLength(3)
+    for (const err of errors) {
+      expect(err).toBe(invalidationError)
+    }
+  } finally {
+    s.close()
+    silentServer.stop(true)
+  }
+})
+
+async function startHangingTcpServer() {
+  const connected = Promise.withResolvers<void>()
+  const sockets = new Set<net.Socket>()
+  const tcpServer = net.createServer((socket) => {
+    sockets.add(socket)
+    // Ignore client-side resets/aborts when tests intentionally close mid-handshake.
+    socket.on("error", () => {})
+    socket.on("close", () => sockets.delete(socket))
+    // Accept the TCP connection and intentionally never reply to the HTTP upgrade
+    // so openWs() stays deterministically in CONNECTING state.
+    connected.resolve()
+  })
+  await new Promise<void>((resolve) => tcpServer.listen(0, "127.0.0.1", resolve))
+  const address = tcpServer.address()
+  if (!address || typeof address === "string") {
+    tcpServer.close()
+    throw new Error("expected TCP server address with port")
+  }
+  return {
+    port: address.port,
+    connected: connected.promise,
+    async close() {
+      for (const socket of sockets) socket.destroy()
+      await new Promise<void>((resolve) => tcpServer.close(() => resolve()))
+    },
+  }
+}
+
+test("invalidate during a pending WebSocket handshake rejects connect with the invalidation error", async () => {
+  const hanging = await startHangingTcpServer()
+  const s = new Session()
+  try {
+    const connecting = s.connect({ wsUrl: `ws://127.0.0.1:${hanging.port}/`, timeoutMs: 1_000 })
+    await hanging.connected
+
+    const invalidationError = new Error("retired during handshake")
+    s.invalidate(invalidationError)
+
+    const caught = await connecting.then(
+      () => undefined,
+      (err: unknown) => err,
+    )
+    expect(caught).toBe(invalidationError)
+    expect(s.isConnected()).toBe(false)
+    await expect(s._call("Runtime.evaluate", { expression: "1" })).rejects.toThrow("retired during handshake")
+  } finally {
+    s.close()
+    await hanging.close()
+  }
+})
+
+test("a second connect during a pending handshake supersedes the first", async () => {
+  const hanging = await startHangingTcpServer()
+  const s = new Session()
+  try {
+    const first = s.connect({ wsUrl: `ws://127.0.0.1:${hanging.port}/`, timeoutMs: 1_000 })
+    await hanging.connected
+
+    const second = s.connect({ wsUrl: `ws://127.0.0.1:${server.port}/`, timeoutMs: 1_000 })
+    await expect(first).rejects.toThrow("CDP connection superseded")
+    await second
+    expect(s.isConnected()).toBe(true)
+  } finally {
+    s.close()
+    await hanging.close()
+  }
+})
+
+test("calling invalidate a second time is a safe no-op", async () => {
+  const s = new Session()
+  await s.connect({ wsUrl: `ws://127.0.0.1:${server.port}/`, timeoutMs: 1_000 })
+
+  const firstError = new Error("first invalidation")
+  const secondError = new Error("second invalidation")
+  s.invalidate(firstError)
+  expect(() => s.invalidate(secondError)).not.toThrow()
+
+  const callErr = await s._call("Runtime.evaluate", { expression: "1" }).then(
+    () => undefined,
+    (err: unknown) => err,
+  )
+  const connectErr = await s.connect({ wsUrl: `ws://127.0.0.1:${server.port}/` }).then(
+    () => undefined,
+    (err: unknown) => err,
+  )
+  expect(callErr).toBe(firstError)
+  expect(connectErr).toBe(firstError)
 })
